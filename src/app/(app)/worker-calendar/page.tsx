@@ -1,4 +1,13 @@
-import { getAppData } from "@/lib/data/queries";
+import {
+  getCategories,
+  getCostCenters,
+  getCropCycles,
+  getExpenseEntries,
+  getLaborEntries,
+  getSaleEntries,
+  getTags,
+  getWorkers,
+} from "@/lib/data/queries";
 import { buildCalendarItems } from "@/lib/calendarItems";
 import { isoDateParam, today } from "@/lib/format";
 import { workerColor } from "@/lib/workerColors";
@@ -9,7 +18,17 @@ import { CalendarView } from "@/components/calendar/CalendarView";
 // picks the day shown (kept in the URL so returning from an edit lands on the same day).
 export default async function CalendarPage({ searchParams }: PageProps<"/worker-calendar">) {
   const date = isoDateParam((await searchParams).date) ?? today();
-  const data = await getAppData();
+  const [expenseEntries, laborEntries, saleEntries, categories, tags, workers, costCenters, cropCycles] = await Promise.all([
+    getExpenseEntries(),
+    getLaborEntries(),
+    getSaleEntries(),
+    getCategories(),
+    getTags(),
+    getWorkers(),
+    getCostCenters(),
+    getCropCycles(),
+  ]);
+  const data = { expenseEntries, laborEntries, saleEntries, categories, tags, workers, costCenters, cropCycles };
 
   return (
     <div data-full-width className="flex flex-col gap-4">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarDays } from "lucide-react";
-import { getAppData } from "@/lib/data/queries";
+import { getLaborEntries, getWorkers } from "@/lib/data/queries";
 import { addWorker, deleteWorker, updateWorkerColor } from "@/lib/actions/settings";
 import { formatMoney } from "@/lib/format";
 import { PendingButton } from "@/components/form/PendingButton";
@@ -11,7 +11,10 @@ import { Field, TextInput, SubmitButton } from "@/components/form/Field";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 
 export default async function WorkersPage() {
-  const { workers, laborEntries } = await getAppData();
+  const [workers, laborEntries] = await Promise.all([
+    getWorkers(),
+    getLaborEntries(),
+  ]);
   // The database won't delete a worker who has labour entries, so only offer it for workers who have none.
   const entryCount = (id: string) => laborEntries.filter((e) => e.workerId === id).length;
 

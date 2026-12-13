@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { PendingButton } from "@/components/form/PendingButton";
-import { getAppData } from "@/lib/data/queries";
+import { getCategories, getExpenseEntries, getLaborEntries, getSaleEntries } from "@/lib/data/queries";
 import { addCategory, updateCategory, deleteCategory } from "@/lib/actions/settings";
 import { CATEGORY_GROUPS } from "@/domain/categoryGroups";
 import type { Category } from "@/domain/types";
@@ -12,7 +12,12 @@ import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 // Spending is organised as category (Agro / Household / Other) → tag. Tags are rows of the `categories` table with a
 // category_group; revenue categories (for sales) have none. See domain/categoryGroups.ts.
 export default async function CategoriesPage() {
-  const { categories, expenseEntries, laborEntries, saleEntries } = await getAppData();
+  const [categories, expenseEntries, laborEntries, saleEntries] = await Promise.all([
+    getCategories(),
+    getExpenseEntries(),
+    getLaborEntries(),
+    getSaleEntries(),
+  ]);
   // The database won't delete a tag that entries still use, so only offer it for unused ones.
   const entryCount = (id: string) =>
     [...expenseEntries, ...laborEntries, ...saleEntries].filter((e) => e.categoryId === id).length;

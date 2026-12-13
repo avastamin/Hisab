@@ -1,4 +1,4 @@
-import { getAppData } from "@/lib/data/queries";
+import { getCategories, getCostCenters, getCropCycles, getLaborEntries, getTags, getWorkers } from "@/lib/data/queries";
 import { addExpense } from "@/lib/actions/entries";
 import { costCenterOptions } from "@/lib/costCenterOptions";
 import { safeReturnTo } from "@/lib/returnTo";
@@ -12,7 +12,14 @@ import { ExpenseForm } from "@/components/entries/ExpenseForm";
 export default async function AddExpensePage({ searchParams }: PageProps<"/add-expense">) {
   const { costCenterId, date, group, returnTo: returnToParam } = await searchParams;
   const returnTo = safeReturnTo(returnToParam);
-  const { cropCycles, costCenters, categories, tags, workers, laborEntries } = await getAppData();
+  const [cropCycles, costCenters, categories, tags, workers, laborEntries] = await Promise.all([
+    getCropCycles(),
+    getCostCenters(),
+    getCategories(),
+    getTags(),
+    getWorkers(),
+    getLaborEntries(),
+  ]);
 
   return (
     <div className="mx-auto w-full max-w-3xl">

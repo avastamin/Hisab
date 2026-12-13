@@ -1,5 +1,13 @@
-import { getAppData } from "@/lib/data/queries";
-import { formatMoney, monthFromParam } from "@/lib/format";
+import {
+  getCategories,
+  getCostCenters,
+  getCropCycles,
+  getExpenseEntries,
+  getLaborEntries,
+  getSaleEntries,
+  getWorkers,
+} from "@/lib/data/queries";
+import { formatMoney, monthFromParam, monthRange } from "@/lib/format";
 import { MonthPicker } from "@/components/MonthPicker";
 import { sum } from "@/domain/money";
 import { Card } from "@/components/Card";
@@ -11,7 +19,9 @@ import { EntryList, buildEntryItems } from "@/components/entries/EntryList";
 export default async function EntriesPage({ searchParams }: PageProps<"/entries">) {
   const { month: monthParam } = await searchParams;
   const month = monthFromParam(monthParam);
-  const { expenseEntries, laborEntries, saleEntries, categories, workers, costCenters, cropCycles } = await getAppData();
+  const [expenseEntries, laborEntries, saleEntries, categories, workers, costCenters, cropCycles] = await Promise.all([
+    getExpenseEntries(monthRange(month)), getLaborEntries(monthRange(month)), getSaleEntries(monthRange(month)), getCategories(), getWorkers(), getCostCenters(), getCropCycles(),
+  ]);
 
   const inMonth = <T extends { date: string }>(entries: T[]) => entries.filter((e) => e.date.startsWith(month));
   const expenses = inMonth(expenseEntries);

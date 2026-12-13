@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getAppData } from "@/lib/data/queries";
+import { getCategories, getCostCenters, getCropCycles, getLaborEntries, getTags, getWorkers } from "@/lib/data/queries";
 import { updateLabor, deleteLabor } from "@/lib/actions/entries";
 import { costCenterOptions } from "@/lib/costCenterOptions";
 import { safeReturnTo } from "@/lib/returnTo";
@@ -12,7 +12,14 @@ import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 export default async function EditLaborPage({ params, searchParams }: PageProps<"/labor/[id]/edit">) {
   const { id } = await params;
   const returnTo = safeReturnTo((await searchParams).returnTo);
-  const { cropCycles, costCenters, categories, tags, workers, laborEntries } = await getAppData();
+  const [cropCycles, costCenters, categories, tags, workers, laborEntries] = await Promise.all([
+    getCropCycles(),
+    getCostCenters(),
+    getCategories(),
+    getTags(),
+    getWorkers(),
+    getLaborEntries(),
+  ]);
 
   const entry = laborEntries.find((e) => e.id === id);
   if (!entry) notFound();

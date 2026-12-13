@@ -1,4 +1,4 @@
-import { getAppData } from "@/lib/data/queries";
+import { getCrops } from "@/lib/data/queries";
 import { PendingButton } from "@/components/form/PendingButton";
 import { addCropCycle, addCrop } from "@/lib/actions/entries";
 import { Card } from "@/components/Card";
@@ -8,7 +8,9 @@ import { CropCycleForm } from "@/components/crops/CropCycleForm";
 
 export default async function NewCropCyclePage({ searchParams }: PageProps<"/new-crop-cycle">) {
   const { cropId } = await searchParams;
-  const { crops } = await getAppData();
+  const [crops] = await Promise.all([
+    getCrops(),
+  ]);
   // Set by addCrop so the crop that was just added is already selected.
   const newCropId = typeof cropId === "string" ? cropId : undefined;
 

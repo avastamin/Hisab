@@ -1,5 +1,13 @@
 import Link from "next/link";
-import { getAppData } from "@/lib/data/queries";
+import {
+  getCategories,
+  getCostCenters,
+  getCropCycles,
+  getExpenseEntries,
+  getLaborEntries,
+  getSaleEntries,
+  getTags,
+} from "@/lib/data/queries";
 import { cropCycleFinancials, filterByDateRange } from "@/domain/calculations";
 import { spendingByGroup, spendingByLabel } from "@/domain/categoryGroups";
 import { sum } from "@/domain/money";
@@ -9,7 +17,15 @@ import { MonthPicker } from "@/components/MonthPicker";
 
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
   const month = monthFromParam((await searchParams).month);
-  const { cropCycles, costCenters, categories, tags, expenseEntries, laborEntries, saleEntries } = await getAppData();
+  const [cropCycles, costCenters, categories, tags, expenseEntries, laborEntries, saleEntries] = await Promise.all([
+    getCropCycles(),
+    getCostCenters(),
+    getCategories(),
+    getTags(),
+    getExpenseEntries(),
+    getLaborEntries(),
+    getSaleEntries(),
+  ]);
 
   const range = monthRange(month);
   const moneyOut = filterByDateRange([...expenseEntries, ...laborEntries], range);

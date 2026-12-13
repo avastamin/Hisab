@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getAppData } from "@/lib/data/queries";
+import { getCategories, getCropCycles, getSaleEntries, getTags } from "@/lib/data/queries";
 import { updateSale, deleteSale } from "@/lib/actions/entries";
 import { safeReturnTo } from "@/lib/returnTo";
 import { openCropCycles } from "@/lib/costCenterOptions";
@@ -11,7 +11,12 @@ import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 export default async function EditSalePage({ params, searchParams }: PageProps<"/sales/[id]/edit">) {
   const { id } = await params;
   const returnTo = safeReturnTo((await searchParams).returnTo);
-  const { cropCycles, categories, tags, saleEntries } = await getAppData();
+  const [cropCycles, categories, tags, saleEntries] = await Promise.all([
+    getCropCycles(),
+    getCategories(),
+    getTags(),
+    getSaleEntries(),
+  ]);
 
   const entry = saleEntries.find((e) => e.id === id);
   if (!entry) notFound();

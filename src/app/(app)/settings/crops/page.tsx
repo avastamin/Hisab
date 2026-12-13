@@ -1,4 +1,4 @@
-import { getAppData } from "@/lib/data/queries";
+import { getCropCycles, getCrops } from "@/lib/data/queries";
 import { PendingButton } from "@/components/form/PendingButton";
 import { renameCrop, deleteCrop } from "@/lib/actions/entries";
 import { Card } from "@/components/Card";
@@ -7,7 +7,10 @@ import { TextInput } from "@/components/form/Field";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 
 export default async function CropsPage() {
-  const { crops, cropCycles } = await getAppData();
+  const [crops, cropCycles] = await Promise.all([
+    getCrops(),
+    getCropCycles(),
+  ]);
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">

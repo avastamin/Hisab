@@ -1,5 +1,13 @@
 import { notFound } from "next/navigation";
-import { getAppData } from "@/lib/data/queries";
+import {
+  getCategories,
+  getCostCenters,
+  getCropCycles,
+  getExpenseEntries,
+  getLaborEntries,
+  getTags,
+  getWorkers,
+} from "@/lib/data/queries";
 import { updateExpense, deleteExpense } from "@/lib/actions/entries";
 import { costCenterOptions } from "@/lib/costCenterOptions";
 import { safeReturnTo } from "@/lib/returnTo";
@@ -12,7 +20,15 @@ import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 export default async function EditExpensePage({ params, searchParams }: PageProps<"/expenses/[id]/edit">) {
   const { id } = await params;
   const returnTo = safeReturnTo((await searchParams).returnTo);
-  const { cropCycles, costCenters, categories, tags, workers, expenseEntries, laborEntries } = await getAppData();
+  const [cropCycles, costCenters, categories, tags, workers, expenseEntries, laborEntries] = await Promise.all([
+    getCropCycles(),
+    getCostCenters(),
+    getCategories(),
+    getTags(),
+    getWorkers(),
+    getExpenseEntries(),
+    getLaborEntries(),
+  ]);
 
   const entry = expenseEntries.find((e) => e.id === id);
   if (!entry) notFound();

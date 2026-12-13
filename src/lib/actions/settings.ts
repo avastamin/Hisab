@@ -1,22 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { requireUser } from "./session";
 import { flash } from "@/lib/flash";
 import { friendlyDbError } from "@/lib/dbErrors";
 import { CATEGORY_GROUPS, categoryGroupLabel } from "@/domain/categoryGroups";
 import type { CategoryGroup } from "@/domain/types";
 import { nextWorkerColor, parseWorkerColor } from "@/lib/workerColors";
 
-async function requireUser() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-  return { supabase, user };
-}
 
 /** Flashes a friendly error and returns true when a Supabase call failed, so callers can `if (await failed(...)) return;`. */
 async function failed(error: { code?: string; message: string } | null, what: string): Promise<boolean> {

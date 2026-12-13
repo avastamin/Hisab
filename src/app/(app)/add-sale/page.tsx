@@ -1,4 +1,4 @@
-import { getAppData } from "@/lib/data/queries";
+import { getCategories, getCropCycles, getTags } from "@/lib/data/queries";
 import { safeReturnTo } from "@/lib/returnTo";
 import { isoDateParam } from "@/lib/format";
 import { openCropCycles } from "@/lib/costCenterOptions";
@@ -10,7 +10,11 @@ import { SaleForm } from "@/components/entries/EntryForms";
 export default async function AddSalePage({ searchParams }: PageProps<"/add-sale">) {
   const { cropCycleId, date, returnTo: returnToParam } = await searchParams;
   const returnTo = safeReturnTo(returnToParam);
-  const { cropCycles: allCropCycles, categories, tags } = await getAppData();
+  const [allCropCycles, categories, tags] = await Promise.all([
+    getCropCycles(),
+    getCategories(),
+    getTags(),
+  ]);
   const cropCycles = openCropCycles(allCropCycles);
 
   return (

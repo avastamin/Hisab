@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getAppData } from "@/lib/data/queries";
+import { getCropCycles, getCrops } from "@/lib/data/queries";
 import { Card } from "@/components/Card";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -10,7 +10,10 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export default async function CropCyclesPage() {
-  const { cropCycles, crops } = await getAppData();
+  const [cropCycles, crops] = await Promise.all([
+    getCropCycles(),
+    getCrops(),
+  ]);
   const cropName = (id: string) => crops.find((c) => c.id === id)?.name ?? "Unknown crop";
 
   return (

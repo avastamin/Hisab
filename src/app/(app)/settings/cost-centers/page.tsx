@@ -1,4 +1,4 @@
-import { getAppData } from "@/lib/data/queries";
+import { getCostCenters, getExpenseEntries, getLaborEntries } from "@/lib/data/queries";
 import { addCostCenter, deleteCostCenter } from "@/lib/actions/settings";
 import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
@@ -8,7 +8,11 @@ import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 const TYPE_LABEL: Record<string, string> = { vehicle: "Vehicle", person: "Person", general: "Household", farm: "Farm" };
 
 export default async function CostCentersPage() {
-  const { costCenters, expenseEntries, laborEntries } = await getAppData();
+  const [costCenters, expenseEntries, laborEntries] = await Promise.all([
+    getCostCenters(),
+    getExpenseEntries(),
+    getLaborEntries(),
+  ]);
   const entryCount = (id: string) =>
     expenseEntries.filter((e) => e.costCenterId === id).length + laborEntries.filter((e) => e.costCenterId === id).length;
   const nonCropCenters = costCenters.filter((c) => c.type !== "crop_cycle");

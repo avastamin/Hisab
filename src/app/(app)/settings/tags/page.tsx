@@ -1,4 +1,4 @@
-import { getAppData } from "@/lib/data/queries";
+import { getTags } from "@/lib/data/queries";
 import { addTag, deleteTag } from "@/lib/actions/settings";
 import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
@@ -6,7 +6,9 @@ import { Field, TextInput, SubmitButton } from "@/components/form/Field";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 
 export default async function TagsPage() {
-  const { tags } = await getAppData();
+  const [tags] = await Promise.all([
+    getTags(),
+  ]);
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">

@@ -1,4 +1,4 @@
-import { getAppData } from "@/lib/data/queries";
+import { getCategories, getCostCenters, getCropCycles, getLaborEntries, getTags, getWorkers } from "@/lib/data/queries";
 import { addLabor } from "@/lib/actions/entries";
 import { costCenterOptions } from "@/lib/costCenterOptions";
 import { safeReturnTo } from "@/lib/returnTo";
@@ -11,7 +11,14 @@ import { LaborForm } from "@/components/entries/EntryForms";
 export default async function AddLaborPage({ searchParams }: PageProps<"/add-labor">) {
   const params = await searchParams;
   const returnTo = safeReturnTo(params.returnTo);
-  const { cropCycles, costCenters, categories, tags, workers, laborEntries } = await getAppData();
+  const [cropCycles, costCenters, categories, tags, workers, laborEntries] = await Promise.all([
+    getCropCycles(),
+    getCostCenters(),
+    getCategories(),
+    getTags(),
+    getWorkers(),
+    getLaborEntries(),
+  ]);
 
   return (
     <div className="mx-auto w-full max-w-3xl">

@@ -148,6 +148,16 @@ create index if not exists idx_cost_centers_user on cost_centers (user_id);
 create index if not exists idx_expense_entries_user_date on expense_entries (user_id, date);
 create index if not exists idx_labor_entries_user_date on labor_entries (user_id, date);
 create index if not exists idx_sale_entries_user_date on sale_entries (user_id, date);
+-- Foreign keys pages filter by (a crop cycle's entries, its cost center) and deletes cascade through.
+create index if not exists idx_crop_cycles_crop on crop_cycles (crop_id);
+create index if not exists idx_cost_centers_crop_cycle on cost_centers (crop_cycle_id);
+create index if not exists idx_expense_entries_cost_center on expense_entries (cost_center_id);
+create index if not exists idx_expense_entries_category on expense_entries (category_id);
+create index if not exists idx_labor_entries_cost_center on labor_entries (cost_center_id);
+create index if not exists idx_labor_entries_category on labor_entries (category_id);
+create index if not exists idx_labor_entries_worker on labor_entries (worker_id);
+create index if not exists idx_sale_entries_crop_cycle on sale_entries (crop_cycle_id);
+create index if not exists idx_sale_entries_category on sale_entries (category_id);
 
 -- ---------------------------------------------------------------------------
 -- Row Level Security: every table is only readable/writable by its owner.
@@ -178,29 +188,29 @@ begin
   loop
     execute format('drop policy if exists "owner_select_%1$s" on %1$s;', t);
     execute format(
-      'create policy "owner_select_%1$s" on %1$s for select using (auth.uid() = user_id);', t
+      'create policy "owner_select_%1$s" on %1$s for select using ((select auth.uid()) = user_id);', t
     );
     execute format('drop policy if exists "owner_insert_%1$s" on %1$s;', t);
     execute format(
-      'create policy "owner_insert_%1$s" on %1$s for insert with check (auth.uid() = user_id);', t
+      'create policy "owner_insert_%1$s" on %1$s for insert with check ((select auth.uid()) = user_id);', t
     );
     execute format('drop policy if exists "owner_update_%1$s" on %1$s;', t);
     execute format(
-      'create policy "owner_update_%1$s" on %1$s for update using (auth.uid() = user_id) with check (auth.uid() = user_id);', t
+      'create policy "owner_update_%1$s" on %1$s for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);', t
     );
     execute format('drop policy if exists "owner_delete_%1$s" on %1$s;', t);
     execute format(
-      'create policy "owner_delete_%1$s" on %1$s for delete using (auth.uid() = user_id);', t
+      'create policy "owner_delete_%1$s" on %1$s for delete using ((select auth.uid()) = user_id);', t
     );
   end loop;
 end $$;
 
 drop policy if exists "owner_select_budget_settings" on budget_settings;
-create policy "owner_select_budget_settings" on budget_settings for select using (auth.uid() = user_id);
+create policy "owner_select_budget_settings" on budget_settings for select using ((select auth.uid()) = user_id);
 drop policy if exists "owner_insert_budget_settings" on budget_settings;
-create policy "owner_insert_budget_settings" on budget_settings for insert with check (auth.uid() = user_id);
+create policy "owner_insert_budget_settings" on budget_settings for insert with check ((select auth.uid()) = user_id);
 drop policy if exists "owner_update_budget_settings" on budget_settings;
-create policy "owner_update_budget_settings" on budget_settings for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "owner_update_budget_settings" on budget_settings for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 -- ---------------------------------------------------------------------------
 -- Seed sensible defaults for a brand-new user (built-in categories and tags),

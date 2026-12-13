@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import {
   mapBudgetSettings,
@@ -13,43 +14,81 @@ import {
 } from "./mappers";
 import type { BudgetSettings } from "@/domain/types";
 
-/** Everything the Home dashboard / reports need, fetched in parallel. RLS scopes every query to the signed-in user. */
-export async function getAppData() {
-  const supabase = await createClient();
+// One loader per table, so each page asks only for what it shows instead of every table and every entry ever
+// recorded. Each is wrapped in React.cache: within one request (a page plus its layout and components, or a Server
+// Action's redirect render) the same loader with the same arguments hits Supabase once. RLS scopes every query to
+// the signed-in user.
 
-  const [crops, cropCycles, categories, tags, costCenters, workers, expenseEntries, laborEntries, saleEntries, budgetSettingsRow] =
-    await Promise.all([
-      supabase.from("crops").select("*").order("created_at"),
-      supabase.from("crop_cycles").select("*").order("start_date", { ascending: false }),
-      supabase.from("categories").select("*").order("name"),
-      supabase.from("tags").select("*").order("name"),
-      supabase.from("cost_centers").select("*").order("name"),
-      supabase.from("workers").select("*").order("name"),
-      supabase.from("expense_entries").select("*").order("date", { ascending: false }),
-      supabase.from("labor_entries").select("*").order("date", { ascending: false }),
-      supabase.from("sale_entries").select("*").order("date", { ascending: false }),
-      supabase.from("budget_settings").select("*").maybeSingle(),
-    ]);
+const client = cache(createClient);
 
-  const firstError = [
-    crops, cropCycles, categories, tags, costCenters, workers, expenseEntries, laborEntries, saleEntries, budgetSettingsRow,
-  ].find((r) => r.error)?.error;
-  if (firstError) throw new Error(firstError.message);
+/**
+ * Narrows an entry loader. start/end are inclusive "YYYY-MM-DD" bounds, either end open. `in` keeps only the entries
+ * booked to these crop cycles' money: expenses and labour by their cost center ids, sales by their crop cycle ids.
+ */
+export type EntryFilter = { start?: string; end?: string; in?: readonly string[] };
 
-  const defaultBudget: BudgetSettings = { enabled: false, monthlyAmount: 0 };
-
-  return {
-    crops: (crops.data ?? []).map(mapCrop),
-    cropCycles: (cropCycles.data ?? []).map(mapCropCycle),
-    categories: (categories.data ?? []).map(mapCategory),
-    tags: (tags.data ?? []).map(mapTag),
-    costCenters: (costCenters.data ?? []).map(mapCostCenter),
-    workers: (workers.data ?? []).map(mapWorker),
-    expenseEntries: (expenseEntries.data ?? []).map(mapExpenseEntry),
-    laborEntries: (laborEntries.data ?? []).map(mapLaborEntry),
-    saleEntries: (saleEntries.data ?? []).map(mapSaleEntry),
-    budgetSettings: budgetSettingsRow.data ? mapBudgetSettings(budgetSettingsRow.data) : defaultBudget,
-  };
+function unwrap<T>(result: { data: T[] | null; error: { message: string } | null }): T[] {
+  if (result.error) throw new Error(result.error.message);
+  return result.data ?? [];
 }
 
-export type AppData = Awaited<ReturnType<typeof getAppData>>;
+export const getCrops = cache(async () =>
+  unwrap(await (await client()).from("crops").select("*").order("created_at")).map(mapCrop),
+);
+
+export const getCropCycles = cache(async () =>
+  unwrap(await (await client()).from("crop_cycles").select("*").order("start_date", { ascending: false })).map(mapCropCycle),
+);
+
+export const getCategories = cache(async () =>
+  unwrap(await (await client()).from("categories").select("*").order("name")).map(mapCategory),
+);
+
+export const getTags = cache(async () => unwrap(await (await client()).from("tags").select("*").order("name")).map(mapTag));
+
+export const getCostCenters = cache(async () =>
+  unwrap(await (await client()).from("cost_centers").select("*").order("name")).map(mapCostCenter),
+);
+
+export const getWorkers = cache(async () =>
+  unwrap(await (await client()).from("workers").select("*").order("name")).map(mapWorker),
+);
+
+// Entry loaders are cached on primitive arguments (React.cache compares arguments by identity), so the filter is
+// flattened to strings first.
+async function entries(table: string, idColumn: string, start: string, end: string, ids: string) {
+  if (ids === "") return [];
+  let query = (await client()).from(table).select("*");
+  if (start) query = query.gte("date", start);
+  if (end) query = query.lte("date", end);
+  if (ids !== "*") query = query.in(idColumn, ids.split(","));
+  return unwrap(await query.order("date", { ascending: false }));
+}
+
+const flat = (filter: EntryFilter) =>
+  [filter.start ?? "", filter.end ?? "", filter.in ? [...filter.in].sort().join(",") : "*"] as const;
+
+const expenseEntries = cache(async (start: string, end: string, ids: string) =>
+  (await entries("expense_entries", "cost_center_id", start, end, ids)).map(mapExpenseEntry),
+);
+const laborEntries = cache(async (start: string, end: string, ids: string) =>
+  (await entries("labor_entries", "cost_center_id", start, end, ids)).map(mapLaborEntry),
+);
+const saleEntries = cache(async (start: string, end: string, ids: string) =>
+  (await entries("sale_entries", "crop_cycle_id", start, end, ids)).map(mapSaleEntry),
+);
+
+/** `in` takes cost center ids. */
+export const getExpenseEntries = (filter: EntryFilter = {}) => expenseEntries(...flat(filter));
+/** `in` takes cost center ids. */
+export const getLaborEntries = (filter: EntryFilter = {}) => laborEntries(...flat(filter));
+/** `in` takes crop cycle ids. */
+export const getSaleEntries = (filter: EntryFilter = {}) => saleEntries(...flat(filter));
+
+const DEFAULT_BUDGET: BudgetSettings = { enabled: false, monthlyAmount: 0 };
+
+export const getBudgetSettings = cache(async (): Promise<BudgetSettings> => {
+  const { data, error } = await (await client()).from("budget_settings").select("*").maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? mapBudgetSettings(data) : DEFAULT_BUDGET;
+});

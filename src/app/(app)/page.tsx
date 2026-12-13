@@ -1,5 +1,13 @@
 import Link from "next/link";
-import { getAppData } from "@/lib/data/queries";
+import {
+  getBudgetSettings,
+  getCategories,
+  getCostCenters,
+  getCropCycles,
+  getExpenseEntries,
+  getLaborEntries,
+  getSaleEntries,
+} from "@/lib/data/queries";
 import { cropCycleFinancials, filterByDateRange, householdSpendingByCategory, monthlyCashFlow } from "@/domain/calculations";
 import { chartPeriodFromParams, currentMonthRange, dateSpan, formatMoney, monthSpan } from "@/lib/format";
 import { Card } from "@/components/Card";
@@ -11,12 +19,29 @@ import { ChartRangeControl } from "@/components/charts/ChartRangeControl";
 
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const period = chartPeriodFromParams(await searchParams);
-  const { cropCycles, costCenters, categories, expenseEntries, laborEntries, saleEntries, budgetSettings } =
-    await getAppData();
+  // Only entries the dashboard shows: the chart period and this month (for household spend and the budget).
+  const thisMonth = currentMonthRange();
+  const since = { start: period.start < thisMonth.start ? period.start : thisMonth.start };
+  const [cropCycles, costCenters, categories, expenseEntries, laborEntries, saleEntries, budgetSettings] = await Promise.all([
+    getCropCycles(),
+    getCostCenters(),
+    getCategories(),
+    getExpenseEntries(since),
+    getLaborEntries(since),
+    getSaleEntries(since),
+    getBudgetSettings(),
+  ]);
 
   const activeCycles = cropCycles.filter((c) => c.status === "planned" || c.status === "growing");
+  // The active-cycle cards show each cycle's totals over its whole life, so they get all of those cycles' entries.
+  const activeCostCenterIds = costCenters.filter((c) => activeCycles.some((cycle) => cycle.id === c.cropCycleId)).map((c) => c.id);
+  const [cycleExpenses, cycleLabour, cycleSales] = await Promise.all([
+    getExpenseEntries({ in: activeCostCenterIds }),
+    getLaborEntries({ in: activeCostCenterIds }),
+    getSaleEntries({ in: activeCycles.map((c) => c.id) }),
+  ]);
 
-  const monthTotals = householdSpendingByCategory(costCenters, expenseEntries, laborEntries, categories, currentMonthRange());
+  const monthTotals = householdSpendingByCategory(costCenters, expenseEntries, laborEntries, categories, thisMonth);
   const monthSpending = monthTotals.reduce((sum, t) => sum + t.total, 0);
 
   // Filtered to the exact days first, so a custom range's first and last months only count the days inside it.
@@ -95,7 +120,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             {activeCycles.map((cycle) => {
               const costCenter = costCenters.find((c) => c.cropCycleId === cycle.id);
               if (!costCenter) return null;
-              const financials = cropCycleFinancials(cycle, costCenter, expenseEntries, laborEntries, saleEntries, categories);
+              const financials = cropCycleFinancials(cycle, costCenter, cycleExpenses, cycleLabour, cycleSales, categories);
               return (
                 <Link key={cycle.id} href={`/crop-cycles/${cycle.id}`}>
                   <Card>

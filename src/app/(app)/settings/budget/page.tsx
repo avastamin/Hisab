@@ -1,4 +1,10 @@
-import { getAppData } from "@/lib/data/queries";
+import {
+  getBudgetSettings,
+  getCategories,
+  getCostCenters,
+  getExpenseEntries,
+  getLaborEntries,
+} from "@/lib/data/queries";
 import { updateBudgetSettings } from "@/lib/actions/settings";
 import { householdSpendingByCategory } from "@/domain/calculations";
 import { currentMonthRange } from "@/lib/format";
@@ -8,8 +14,15 @@ import { Field, TextInput, SubmitButton } from "@/components/form/Field";
 import { BudgetProgressBar } from "@/components/BudgetProgressBar";
 
 export default async function BudgetSettingsPage() {
-  const { budgetSettings, costCenters, expenseEntries, laborEntries, categories } = await getAppData();
-  const monthTotals = householdSpendingByCategory(costCenters, expenseEntries, laborEntries, categories, currentMonthRange());
+  const thisMonth = currentMonthRange();
+  const [budgetSettings, costCenters, expenseEntries, laborEntries, categories] = await Promise.all([
+    getBudgetSettings(),
+    getCostCenters(),
+    getExpenseEntries(thisMonth),
+    getLaborEntries(thisMonth),
+    getCategories(),
+  ]);
+  const monthTotals = householdSpendingByCategory(costCenters, expenseEntries, laborEntries, categories, thisMonth);
   const monthSpending = monthTotals.reduce((sum, t) => sum + t.total, 0);
 
   return (

@@ -1,7 +1,16 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Pencil } from "lucide-react";
-import { getAppData } from "@/lib/data/queries";
+import {
+  getCategories,
+  getCostCenters,
+  getCropCycles,
+  getCrops,
+  getExpenseEntries,
+  getLaborEntries,
+  getSaleEntries,
+  getWorkers,
+} from "@/lib/data/queries";
 import { cropCycleFinancials } from "@/domain/calculations";
 import { formatMoney } from "@/lib/format";
 import { Card } from "@/components/Card";
@@ -11,12 +20,24 @@ import { EntryList, buildEntryItems } from "@/components/entries/EntryList";
 
 export default async function CropCycleDetailPage({ params }: PageProps<"/crop-cycles/[id]">) {
   const { id } = await params;
-  const { cropCycles, costCenters, categories, expenseEntries, laborEntries, saleEntries, crops, workers } =
-    await getAppData();
+  // Only this cycle's entries: its sales by cycle id now, its expenses and labour once its cost center is known.
+  const [cropCycles, costCenters, categories, saleEntries, crops, workers] = await Promise.all([
+    getCropCycles(),
+    getCostCenters(),
+    getCategories(),
+    getSaleEntries({ in: [id] }),
+    getCrops(),
+    getWorkers(),
+  ]);
 
   const cycle = cropCycles.find((c) => c.id === id);
   if (!cycle) notFound();
   const costCenter = costCenters.find((c) => c.cropCycleId === cycle.id);
+  const costCenterIds = costCenter ? [costCenter.id] : [];
+  const [expenseEntries, laborEntries] = await Promise.all([
+    getExpenseEntries({ in: costCenterIds }),
+    getLaborEntries({ in: costCenterIds }),
+  ]);
   const crop = crops.find((c) => c.id === cycle.cropId);
 
   const financials = costCenter

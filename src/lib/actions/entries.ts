@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { requireUser } from "./session";
 import { laborEntryAmount, saleEntryAmount } from "@/domain/money";
 import { safeReturnTo } from "@/lib/returnTo";
 import { flash } from "@/lib/flash";
@@ -14,14 +15,6 @@ function getTagIds(formData: FormData): string[] {
   return formData.getAll("tagIds").map(String).filter(Boolean);
 }
 
-async function requireUser() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-  return { supabase, user };
-}
 
 /** Flashes a friendly error and returns true when a Supabase call failed, so callers can `if (await failed(...)) return;`. */
 async function failed(error: { code?: string; message: string } | null, what: string): Promise<boolean> {
@@ -47,19 +40,20 @@ async function targetsClosedCrop(
   const target = String(formData.get(kind === "sale" ? "cropCycleId" : "costCenterId") ?? "");
   if (!target) return false;
 
-  if (existing) {
-    const { data } = await supabase.from(existing.table).select(column).eq("id", existing.id).maybeSingle();
-    if (data && (data as Record<string, unknown>)[column] === target) return false;
-  }
+  // Both lookups run at once. A cost center's crop cycle comes embedded in the same query (one round trip, not two).
+  const [current, cycle] = await Promise.all([
+    existing ? supabase.from(existing.table).select(column).eq("id", existing.id).maybeSingle() : null,
+    kind === "sale"
+      ? supabase.from("crop_cycles").select("status, label").eq("id", target).maybeSingle().then((r) => r.data)
+      : supabase
+          .from("cost_centers")
+          .select("crop_cycles(status, label)")
+          .eq("id", target)
+          .maybeSingle()
+          .then((r) => (r.data?.crop_cycles ?? null) as { status: string; label: string } | null),
+  ]);
 
-  let cycleId: string | null = target;
-  if (kind === "cost") {
-    const { data } = await supabase.from("cost_centers").select("crop_cycle_id").eq("id", target).maybeSingle();
-    cycleId = data?.crop_cycle_id ?? null;
-  }
-  if (!cycleId) return false;
-
-  const { data: cycle } = await supabase.from("crop_cycles").select("status, label").eq("id", cycleId).maybeSingle();
+  if (current?.data && (current.data as Record<string, unknown>)[column] === target) return false;
   if (cycle?.status !== "closed") return false;
   await flash("error", `${cycle.label} is closed. Reopen it to add expenses, labour or sales.`);
   return true;
@@ -215,10 +209,10 @@ export async function updateExpense(formData: FormData) {
 
   // A worker was added to a Labour expense: move it to labor_entries (one per worker). Insert first, so a failed
   // delete can only leave a duplicate to remove by hand, never lose the entry.
-  const existing = { table: "expense_entries", id: String(formData.get("id")) };
-  if (await targetsClosedCrop((await requireUser()).supabase, formData, "cost", existing)) return;
-  if ((await insertLabour(formData)) === null) return;
   const { supabase } = await requireUser();
+  const existing = { table: "expense_entries", id: String(formData.get("id")) };
+  if (await targetsClosedCrop(supabase, formData, "cost", existing)) return;
+  if ((await insertLabour(formData)) === null) return;
   const { error: deleteError } = await supabase.from("expense_entries").delete().eq("id", String(formData.get("id")));
   if (deleteError) {
     await flash("warning", "Saved as a labour entry, but the old expense couldn't be removed. Delete it by hand.");
