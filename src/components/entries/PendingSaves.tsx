@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, startTransition, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, Loader2, RotateCcw, X } from "lucide-react";
 import { showFlashToast } from "@/components/Toaster";
 import {
@@ -60,6 +60,45 @@ interface PendingSavesValue {
 
 const PendingSavesContext = createContext<PendingSavesValue | null>(null);
 
+// A refresh started while a page is still streaming in makes Next abort that page and load it again, so the page a
+// form went back to (with its "Saving…" entry) wouldn't show until the refresh was done. The app's loading skeleton
+// is on screen exactly while a page's data is on its way, so it reports in here, and refreshes wait for it to go.
+// `navigating` covers the moment between going back and the page (or its skeleton) first showing.
+let skeletons = 0;
+let navigating = false;
+let whenLoaded: (() => void)[] = [];
+
+function flushIfLoaded() {
+  if (skeletons > 0 || navigating) return;
+  const callbacks = whenLoaded;
+  whenLoaded = [];
+  // After this commit, so the loaded page is in place before the refresh starts.
+  setTimeout(() => callbacks.forEach((c) => c()));
+}
+
+function afterPageLoads(callback: () => void) {
+  if (skeletons === 0 && !navigating) return callback();
+  whenLoaded.push(callback);
+  // Never hold a refresh back for long, whatever happens to the skeleton.
+  setTimeout(() => {
+    if (whenLoaded.includes(callback)) {
+      whenLoaded = whenLoaded.filter((c) => c !== callback);
+      callback();
+    }
+  }, 3000);
+}
+
+/** Used by app/(app)/loading.tsx: marks a page as still loading for as long as the skeleton is shown. */
+export function useLoadingSkeleton() {
+  useEffect(() => {
+    skeletons++;
+    return () => {
+      skeletons--;
+      flushIfLoaded();
+    };
+  }, []);
+}
+
 const NOUN: Record<EntryKind, string> = { expense: "expense", labor: "labour entry", sale: "sale" };
 
 /**
@@ -80,21 +119,34 @@ export function PendingSavesProvider({ children }: { children: ReactNode }) {
   const [saves, setSaves] = useState<PendingSave[]>([]);
   const nextId = useRef(0);
 
+  // The new page (or its skeleton) is on screen once the URL has changed.
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    navigating = false;
+    flushIfLoaded();
+  }, [pathname, searchParams]);
+
   const run = useCallback(
     (save: PendingSave, returnTo?: string) => {
       // The action is sent first; navigating then leaves it running, and Next refreshes the new page once it's done.
       const result = save.action(save.formData);
-      if (returnTo) router.push(returnTo);
+      if (returnTo && returnTo !== `${window.location.pathname}${window.location.search}`) {
+        navigating = true;
+        router.push(returnTo);
+      }
       result.then(
         ({ ok }) => {
           // The action's toast (saved, or why not) arrives with its response.
           showFlashToast();
           if (ok) {
             // Fresh data and the placeholder's removal land in one render, so the entry never blinks.
-            startTransition(() => {
-              router.refresh();
-              setSaves((all) => all.filter((s) => s.id !== save.id));
-            });
+            afterPageLoads(() =>
+              startTransition(() => {
+                router.refresh();
+                setSaves((all) => all.filter((s) => s.id !== save.id));
+              }),
+            );
           } else {
             setSaves((all) => all.map((s) => (s.id === save.id ? { ...s, status: "failed" } : s)));
           }

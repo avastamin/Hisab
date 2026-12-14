@@ -90,8 +90,21 @@ export function CalendarView({
     (i) => !hiddenSections.has(i.section) && !(i.workerKey && hiddenWorkers.has(i.workerKey)),
   );
   const onDay = (date: string) => visible.filter((i) => i.days.includes(date));
-  // Gone after a delete (or hidden), which closes its modals.
-  const detail = items.find((i) => i.id === detailId);
+  // An entry still saving is swapped for the saved one (with its real id) when the save is done; its details stay
+  // open on that one. Gone after a delete (or hidden), which closes its modals.
+  const [openedPending, setOpenedPending] = useState<CalendarItem | null>(null);
+  const detail =
+    items.find((i) => i.id === detailId) ??
+    (openedPending
+      ? items.find(
+          (i) =>
+            !isPendingId(i.entryId) &&
+            i.kind === openedPending.kind &&
+            i.date === openedPending.date &&
+            i.amount === openedPending.amount &&
+            i.title === openedPending.title,
+        )
+      : undefined);
 
   function select(date: string) {
     setSelected(date);
@@ -105,6 +118,8 @@ export function CalendarView({
   }
 
   function openDetail(id: string) {
+    const item = items.find((i) => i.id === id);
+    setOpenedPending(item && isPendingId(item.entryId) ? item : null);
     setDetailId(id);
     setConfirmingDelete(false);
   }
