@@ -1,12 +1,11 @@
 import { notFound } from "next/navigation";
 import { getCategories, getCropCycles, getSaleEntries, getTags } from "@/lib/data/queries";
-import { updateSale, deleteSale } from "@/lib/actions/entries";
 import { safeReturnTo } from "@/lib/returnTo";
 import { openCropCycles } from "@/lib/costCenterOptions";
 import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
 import { SaleForm } from "@/components/entries/EntryForms";
-import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
+import { EntryDeleteButton } from "@/components/entries/EntryDeleteButton";
 
 export default async function EditSalePage({ params, searchParams }: PageProps<"/sales/[id]/edit">) {
   const { id } = await params;
@@ -26,7 +25,6 @@ export default async function EditSalePage({ params, searchParams }: PageProps<"
       <PageHeader title="Edit Sale" backHref={returnTo} />
       <Card>
         <SaleForm
-          action={updateSale}
           categories={categories.filter((c) => c.kind === "revenue")}
           tags={tags}
           cropCycles={openCropCycles(cropCycles, entry.cropCycleId)}
@@ -35,7 +33,7 @@ export default async function EditSalePage({ params, searchParams }: PageProps<"
           submitLabel="Save Changes"
         />
       </Card>
-      <ConfirmDeleteButton action={deleteSale} id={entry.id} returnTo={returnTo} label="sale" />
+      <EntryDeleteButton kind="sale" id={entry.id} returnTo={returnTo} label="sale" />
     </div>
   );
 }

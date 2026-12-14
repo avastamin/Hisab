@@ -8,7 +8,6 @@ import {
   getTags,
   getWorkers,
 } from "@/lib/data/queries";
-import { buildCalendarItems } from "@/lib/calendarItems";
 import { isoDateParam, today } from "@/lib/format";
 import { workerColor } from "@/lib/workerColors";
 import { PageHeader } from "@/components/PageHeader";
@@ -34,7 +33,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/worker-
     <div data-full-width className="flex flex-col gap-4">
       <PageHeader title="Calendar" />
       <CalendarView
-        items={buildCalendarItems(data)}
+        data={data}
         workers={data.workers.map((w) => ({ id: w.id, name: w.name, color: workerColor(w) }))}
         initialDate={date}
       />

@@ -1,8 +1,14 @@
+"use client";
+
+import { useMemo } from "react";
 import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import type { Category, CostCenter, ExpenseEntry, LaborEntry, SaleEntry, Worker, CropCycle } from "@/domain/types";
 import { formatDate, formatMoney } from "@/lib/format";
 import { labourName } from "@/lib/labour";
+import { isPendingId } from "@/lib/pendingEntries";
+import { useEntriesWithPending } from "./PendingSaves";
 
 export interface EntryItem {
   key: string;
@@ -12,7 +18,11 @@ export interface EntryItem {
   detail?: string;
   amount: number;
   isRevenue: boolean;
+  /** Still being saved (see PendingSaves): shown, but not yet editable. */
+  pending?: boolean;
 }
+
+type EntryItemInput = Parameters<typeof buildEntryItems>[0];
 
 /**
  * Turns expenses, labour and sales into one newest-first list of rows that link to their edit pages.
@@ -78,10 +88,47 @@ export function buildEntryItems({
       amount: e.amount,
       isRevenue: true,
     })),
-  ].sort((a, b) => b.date.localeCompare(a.date));
+  ]
+    .map((item) => (isPendingId(item.key.slice(item.key.indexOf("-") + 1)) ? { ...item, pending: true } : item))
+    .sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export function EntryList({ entries, emptyText }: { entries: EntryItem[]; emptyText: string }) {
+/** Which entries belong in a list, so a save running elsewhere only shows up in the lists it belongs to. */
+export interface EntryScope {
+  /** Expenses and labour booked to these cost centers, and sales of these crop cycles. */
+  costCenterIds?: string[];
+  cropCycleIds?: string[];
+  /** "YYYY-MM": only entries dated in this month. */
+  month?: string;
+}
+
+/**
+ * The entries of a crop cycle or a month, newest first, each linking to its edit page. Saves still running show at
+ * once (dimmed, "Saving…"), and deleted entries go at once.
+ */
+export function EntryList({
+  data,
+  scope,
+  emptyText,
+}: {
+  data: EntryItemInput;
+  scope: EntryScope;
+  emptyText: string;
+}) {
+  const withPending = useEntriesWithPending(data);
+  const entries = useMemo(() => {
+    const inMonth = (e: { date: string }) => !scope.month || e.date.startsWith(scope.month);
+    // Saved entries arrive already scoped by the page; pending ones are checked here.
+    const fits = (e: { id: string; date: string }, id: string, ids?: string[]) =>
+      !isPendingId(e.id) || (inMonth(e) && (!ids || ids.includes(id)));
+    return buildEntryItems({
+      ...data,
+      expenseEntries: withPending.expenseEntries.filter((e) => fits(e, e.costCenterId, scope.costCenterIds)),
+      laborEntries: withPending.laborEntries.filter((e) => fits(e, e.costCenterId, scope.costCenterIds)),
+      saleEntries: withPending.saleEntries.filter((e) => fits(e, e.cropCycleId, scope.cropCycleIds)),
+    });
+  }, [data, scope, withPending]);
+
   if (entries.length === 0) return <p className="text-sm text-text-secondary">{emptyText}</p>;
 
   return (
@@ -90,25 +137,39 @@ export function EntryList({ entries, emptyText }: { entries: EntryItem[]; emptyT
       <ul className="divide-y divide-border">
         {entries.map((e) => (
           <li key={e.key}>
-            <Link href={e.href} className="flex items-center justify-between gap-3 py-2.5">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-text-primary">{e.title}</p>
-                <p className="truncate text-xs text-text-secondary">
-                  {formatDate(e.date)}
-                  {e.detail ? ` · ${e.detail}` : ""}
-                </p>
+            {e.pending ? (
+              <div className="flex items-center justify-between gap-3 py-2.5 opacity-60" data-pending>
+                <EntryRow entry={e} />
+                <Loader2 size={16} className="shrink-0 animate-spin text-text-secondary" aria-label="Saving" />
               </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <span className={e.isRevenue ? "text-sm font-semibold text-positive" : "text-sm font-semibold text-negative"}>
-                  {e.isRevenue ? "+" : "−"}
-                  {formatMoney(e.amount)}
-                </span>
-                <ChevronRight size={16} className="text-text-secondary" />
-              </div>
-            </Link>
+            ) : (
+              <Link href={e.href} className="flex items-center justify-between gap-3 py-2.5">
+                <EntryRow entry={e} />
+                <ChevronRight size={16} className="shrink-0 text-text-secondary" />
+              </Link>
+            )}
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+function EntryRow({ entry: e }: { entry: EntryItem }) {
+  return (
+    <>
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium text-text-primary">{e.title}</p>
+        <p className="truncate text-xs text-text-secondary">
+          {e.pending ? "Saving… · " : ""}
+          {formatDate(e.date)}
+          {e.detail ? ` · ${e.detail}` : ""}
+        </p>
+      </div>
+      <span className={e.isRevenue ? "ml-auto text-sm font-semibold text-positive" : "ml-auto text-sm font-semibold text-negative"}>
+        {e.isRevenue ? "+" : "−"}
+        {formatMoney(e.amount)}
+      </span>
     </>
   );
 }

@@ -5,10 +5,8 @@ import { CATEGORY_GROUPS } from "@/domain/categoryGroups";
 // Building blocks shared by the entry forms (Add and Edit pages). No hooks here, so they work in both the
 // Server Component forms and the client-side ExpenseForm.
 
-export type FormAction = (formData: FormData) => Promise<void>;
-
+// No action prop: the entry forms hand their data to PendingSaves, which picks the add or update action.
 export interface CommonProps {
-  action: FormAction;
   categories: Category[];
   tags: Tag[];
   submitLabel: string;

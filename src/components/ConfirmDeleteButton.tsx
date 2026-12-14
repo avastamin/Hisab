@@ -1,11 +1,16 @@
 "use client";
 
+import { useOptimistic } from "react";
 import { Trash2 } from "lucide-react";
 import { showToast } from "@/components/Toaster";
 import { PendingButton } from "@/components/form/PendingButton";
 
 // Client Component so it can ask for confirmation before the delete action runs. `compact` renders just the bin
 // icon, for rows in a settings list.
+//
+// While the delete runs, the form carries data-deleting (useOptimistic, so it lasts exactly as long as the action),
+// and a row can hide itself at once with the `has-data-deleting:hidden` class. If the delete fails, the row comes
+// back along with the error toast.
 export function ConfirmDeleteButton({
   action,
   id,
@@ -21,9 +26,14 @@ export function ConfirmDeleteButton({
   returnTo?: string;
   compact?: boolean;
 }) {
+  const [deleting, setDeleting] = useOptimistic(false);
   return (
     <form
-      action={action}
+      data-deleting={deleting || undefined}
+      action={async (formData) => {
+        setDeleting(true);
+        await action(formData);
+      }}
       onSubmit={(e) => {
         if (!window.confirm(message ?? `Delete this ${label}? This can't be undone.`)) {
           e.preventDefault();

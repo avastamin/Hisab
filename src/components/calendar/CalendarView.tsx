@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
-import { deleteExpense, deleteLabor, deleteSale } from "@/lib/actions/entries";
 import {
   CALENDAR_SECTIONS,
+  buildCalendarItems,
   dayTotals,
   formatMoneyShort,
   itemsBySection,
@@ -17,7 +17,8 @@ import {
 import { formatMoney, today } from "@/lib/format";
 import { CASUAL_COLOR, CASUAL_WORKER } from "@/lib/labour";
 import { Modal } from "@/components/Modal";
-import { PendingButton } from "@/components/form/PendingButton";
+import { useEntriesWithPending, usePendingSaves } from "@/components/entries/PendingSaves";
+import { isPendingId } from "@/lib/pendingEntries";
 import { WorkCalendar, type CalendarMark } from "./WorkCalendar";
 
 export interface CalendarWorker {
@@ -26,11 +27,10 @@ export interface CalendarWorker {
   color: string;
 }
 
-const DELETE: Record<CalendarItemKind, { action: (formData: FormData) => Promise<void>; label: string }> = {
-  labor: { action: deleteLabor, label: "labour entry" },
-  sale: { action: deleteSale, label: "sale" },
-  expense: { action: deleteExpense, label: "expense" },
-};
+/** What the calendar is built from (see buildCalendarItems): entries, plus the names and colours they refer to. */
+export type CalendarData = Parameters<typeof buildCalendarItems>[0];
+
+const DELETE_LABEL: Record<CalendarItemKind, string> = { labor: "labour entry", sale: "sale", expense: "expense" };
 
 /** Days of `month` ("YYYY-MM") that have already happened: all of a past month, up to today in this one. */
 function daysSoFar(month: string): number {
@@ -65,14 +65,18 @@ function useIsWide() {
 // by type. Tapping a day lists its entries by type, with buttons to add more on that day; tapping an entry opens
 // its details, from where it can be edited or deleted. Types and workers can be hidden.
 export function CalendarView({
-  items,
+  data,
   workers,
   initialDate,
 }: {
-  items: CalendarItem[];
+  data: CalendarData;
   workers: CalendarWorker[];
   initialDate: string;
 }) {
+  // Built here rather than on the server so entries still saving show at once, and deleted ones go at once.
+  const { submit } = usePendingSaves();
+  const entries = useEntriesWithPending(data);
+  const items = useMemo(() => buildCalendarItems({ ...data, ...entries }), [data, entries]);
   const [selected, setSelected] = useState(initialDate);
   const [month, setMonth] = useState(initialDate.slice(0, 7));
   const [hiddenSections, setHiddenSections] = useState<Set<CalendarSection>>(new Set());
@@ -204,7 +208,9 @@ export function CalendarView({
         title={detail?.title ?? ""}
         subtitle={detail ? CALENDAR_SECTIONS.find((s) => s.id === detail.section)?.label : null}
         footer={
-          detail ? (
+          detail && isPendingId(detail.entryId) ? (
+            <p className="flex-1 text-center text-sm text-text-secondary">Saving… you can edit it in a moment.</p>
+          ) : detail ? (
             <>
               <Link
                 href={withReturn(detail.editHref, selected)}
@@ -229,7 +235,7 @@ export function CalendarView({
       <Modal
         open={!!detail && confirmingDelete}
         onClose={() => setConfirmingDelete(false)}
-        title={detail ? `Delete this ${DELETE[detail.kind].label}?` : ""}
+        title={detail ? `Delete this ${DELETE_LABEL[detail.kind]}?` : ""}
         footer={
           detail ? (
             <>
@@ -240,13 +246,19 @@ export function CalendarView({
               >
                 Cancel
               </button>
-              <form action={DELETE[detail.kind].action} className="flex flex-1">
-                <input type="hidden" name="id" value={detail.entryId} />
-                <input type="hidden" name="returnTo" value={returnToFor(selected)} />
-                <PendingButton className="flex-1 rounded-lg bg-negative px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110">
-                  Delete
-                </PendingButton>
-              </form>
+              {/* Gone from the calendar at once (which closes this); it comes back if the delete fails. */}
+              <button
+                type="button"
+                onClick={() => {
+                  const formData = new FormData();
+                  formData.set("id", detail.entryId);
+                  submit({ kind: detail.kind, mode: "delete", formData });
+                  setConfirmingDelete(false);
+                }}
+                className="flex-1 rounded-lg bg-negative px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110"
+              >
+                Delete
+              </button>
             </>
           ) : null
         }
@@ -311,12 +323,15 @@ function DayEntries({ date, items, onOpen }: { date: string; items: CalendarItem
                 <button
                   type="button"
                   onClick={() => onOpen(item.id)}
-                  className="flex w-full items-center gap-2.5 py-2 text-left"
+                  data-pending={isPendingId(item.entryId) || undefined}
+                  className="flex w-full items-center gap-2.5 py-2 text-left data-pending:opacity-60"
                 >
                   <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: item.color }} aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-text-primary">{item.title}</span>
-                    {item.subtitle ? (
+                    {isPendingId(item.entryId) ? (
+                      <span className="block truncate text-xs text-text-secondary">Saving…</span>
+                    ) : item.subtitle ? (
                       <span className="block truncate text-xs text-text-secondary">{item.subtitle}</span>
                     ) : null}
                   </span>

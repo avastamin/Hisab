@@ -5,6 +5,7 @@ import { today } from "@/lib/format";
 import { Field, TextInput, Select, TextArea, SubmitButton } from "@/components/form/Field";
 import { ChooseSelect, HiddenFields, TagPicker, categoryOptions, groupedTagOptions, type CommonProps } from "./FormParts";
 import { LiveTotal } from "./LiveTotal";
+import { EntryForm } from "./EntryForm";
 import { LabourFields, type OtherWorkDays } from "./LabourFields";
 import { isLabourCategory } from "@/lib/labour";
 
@@ -13,7 +14,6 @@ import { isLabourCategory } from "@/lib/labour";
 // The expense form lives in ExpenseForm.tsx because it reacts to the chosen category.
 
 export function LaborForm({
-  action,
   categories,
   tags,
   submitLabel,
@@ -32,7 +32,7 @@ export function LaborForm({
   defaultDate?: string;
 }) {
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <EntryForm kind="labor" returnTo={returnTo} className="flex flex-col gap-4">
       <HiddenFields id={entry?.id} returnTo={returnTo} />
 
       <Field label="Date" hint="When it was paid; it decides which month the cost counts in.">
@@ -67,12 +67,11 @@ export function LaborForm({
       </Field>
 
       <SubmitButton>{submitLabel}</SubmitButton>
-    </form>
+    </EntryForm>
   );
 }
 
 export function SaleForm({
-  action,
   categories,
   tags,
   submitLabel,
@@ -84,7 +83,7 @@ export function SaleForm({
 }: CommonProps & { cropCycles: CropCycle[]; entry?: SaleEntry; defaultCropCycleId?: string; defaultDate?: string }) {
   const defaultCycle = cropCycles.find((c) => c.id === (entry?.cropCycleId ?? defaultCropCycleId));
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <EntryForm kind="sale" returnTo={returnTo} className="flex flex-col gap-4">
       <HiddenFields id={entry?.id} returnTo={returnTo} />
 
       <Field label="Date">
@@ -134,6 +133,6 @@ export function SaleForm({
       </Field>
 
       <SubmitButton>{submitLabel}</SubmitButton>
-    </form>
+    </EntryForm>
   );
 }

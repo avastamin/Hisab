@@ -9,13 +9,13 @@ import { isLabourCategory } from "@/lib/labour";
 import { Field, Select, TextInput, TextArea, SubmitButton } from "@/components/form/Field";
 import { ChooseSelect, HiddenFields, TagPicker, type CommonProps } from "./FormParts";
 import { LabourFields, type OtherWorkDays } from "./LabourFields";
+import { EntryForm } from "./EntryForm";
 
 // Client Component because the Tag list follows the chosen category (Agro / Household / Other), and picking the
 // Labour tag swaps the Amount field for workers, their days on a calendar and daily rates. Submitted with a workerId, the add/update
 // actions save it as a labour entry instead of a plain expense. The category itself isn't saved: it's implied by
 // the tag.
 export function ExpenseForm({
-  action,
   categories,
   tags,
   submitLabel,
@@ -65,7 +65,7 @@ export function ExpenseForm({
   const isLabour = isLabourCategory(categories.find((c) => c.id === categoryId));
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <EntryForm kind="expense" returnTo={returnTo} className="flex flex-col gap-4">
       <HiddenFields id={entry?.id} returnTo={returnTo} />
 
       <Field label="Date">
@@ -146,6 +146,6 @@ export function ExpenseForm({
       </Field>
 
       <SubmitButton>{submitLabel}</SubmitButton>
-    </form>
+    </EntryForm>
   );
 }

@@ -1,5 +1,4 @@
 import { getCategories, getCostCenters, getCropCycles, getLaborEntries, getTags, getWorkers } from "@/lib/data/queries";
-import { addLabor } from "@/lib/actions/entries";
 import { costCenterOptions } from "@/lib/costCenterOptions";
 import { safeReturnTo } from "@/lib/returnTo";
 import { isoDateParam } from "@/lib/format";
@@ -25,7 +24,6 @@ export default async function AddLaborPage({ searchParams }: PageProps<"/add-lab
       <PageHeader title="Add Labour" backHref={returnTo} />
       <Card>
         <LaborForm
-          action={addLabor}
           categories={categories.filter((c) => c.kind === "cost")}
           tags={tags}
           costOptions={costCenterOptions(costCenters, cropCycles)}

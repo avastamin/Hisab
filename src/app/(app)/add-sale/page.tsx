@@ -2,7 +2,6 @@ import { getCategories, getCropCycles, getTags } from "@/lib/data/queries";
 import { safeReturnTo } from "@/lib/returnTo";
 import { isoDateParam } from "@/lib/format";
 import { openCropCycles } from "@/lib/costCenterOptions";
-import { addSale } from "@/lib/actions/entries";
 import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
 import { SaleForm } from "@/components/entries/EntryForms";
@@ -27,7 +26,6 @@ export default async function AddSalePage({ searchParams }: PageProps<"/add-sale
           </p>
         ) : (
           <SaleForm
-            action={addSale}
             categories={categories.filter((c) => c.kind === "revenue")}
             tags={tags}
             cropCycles={cropCycles}

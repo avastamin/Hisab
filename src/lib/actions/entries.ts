@@ -4,17 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "./session";
-import { laborEntryAmount, saleEntryAmount } from "@/domain/money";
-import { safeReturnTo } from "@/lib/returnTo";
 import { flash } from "@/lib/flash";
 import { friendlyDbError } from "@/lib/dbErrors";
-import { parseWorkDates } from "@/lib/workDates";
-import { CASUAL_WORKER } from "@/lib/labour";
-
-function getTagIds(formData: FormData): string[] {
-  return formData.getAll("tagIds").map(String).filter(Boolean);
-}
-
+import { expenseRow, hasWorker, laborRow, laborRows, saleRow } from "@/lib/entryRows";
 
 /** Flashes a friendly error and returns true when a Supabase call failed, so callers can `if (await failed(...)) return;`. */
 async function failed(error: { code?: string; message: string } | null, what: string): Promise<boolean> {
@@ -59,120 +51,63 @@ async function targetsClosedCrop(
   return true;
 }
 
-/** Revalidates everything (totals show up on several pages) and goes back to where the form was opened from. */
-function done(formData: FormData): never {
+/**
+ * What an entry action tells the page that called it. The entry forms don't wait for it: they go back to where
+ * they were opened from straight away and show the entry as saving (see components/entries/PendingSaves.tsx). The
+ * toast, good or bad, comes through flash() as before. `ok: false` means nothing was saved.
+ */
+export type SaveResult = { ok: boolean };
+
+const NOT_SAVED: SaveResult = { ok: false };
+
+/** Revalidates everything, since totals show up on several pages. */
+function saved(): SaveResult {
   revalidatePath("/", "layout");
-  redirect(safeReturnTo(formData.get("returnTo")));
+  return { ok: true };
 }
-
-// Row payloads shared by the add and update actions. amount is recomputed server-side for labor and sales so it
-// always matches days × rate / quantity × price.
-function hasWorker(formData: FormData): boolean {
-  return String(formData.get("workerId") ?? "") !== "";
-}
-
-function expenseRow(formData: FormData) {
-  return {
-    date: String(formData.get("date")),
-    cost_center_id: String(formData.get("costCenterId")),
-    category_id: String(formData.get("categoryId")),
-    tag_ids: getTagIds(formData),
-    amount: Number(formData.get("amount")),
-    note: String(formData.get("note") ?? "").trim() || null,
-  };
-}
-
-// The labour form can list several workers. Each one's workerId / workerLabel / daysWorked / dailyRate / workDates
-// fields come in the same order, and each becomes its own labour entry sharing the date, cost center, tag, labels
-// and note. A casual worker (workerId "casual") is saved with no worker and an optional name.
-function laborRows(formData: FormData) {
-  const field = (name: string) => formData.getAll(name).map(String);
-  const [labels, days, rates, workDates] = [field("workerLabel"), field("daysWorked"), field("dailyRate"), field("workDates")];
-  return field("workerId").map((workerId, i) => {
-    const daysWorked = Number(days[i]);
-    const dailyRate = Number(rates[i]);
-    const casual = workerId === CASUAL_WORKER;
-    return {
-      date: String(formData.get("date")),
-      cost_center_id: String(formData.get("costCenterId")),
-      category_id: String(formData.get("categoryId")),
-      tag_ids: getTagIds(formData),
-      worker_id: casual ? null : workerId,
-      // Only sent for casual workers, so saved workers keep saving on a database without the column yet. A label
-      // left on an entry later given a saved worker is ignored.
-      ...(casual ? { worker_label: labels[i]?.trim() || null } : {}),
-      days_worked: daysWorked,
-      daily_rate: dailyRate,
-      work_dates: parseWorkDates(workDates[i]),
-      amount: laborEntryAmount(daysWorked, dailyRate),
-      note: String(formData.get("note") ?? "").trim() || null,
-    };
-  });
-}
-
-/** For updating one labour entry, whose form only ever has one worker. */
-const laborRow = (formData: FormData) => laborRows(formData)[0];
 
 const labourSaved = (count: number) => (count === 1 ? "Labour entry saved" : `${count} labour entries saved`);
 
-async function insertLabour(formData: FormData): Promise<number | null> {
-  const { supabase, user } = await requireUser();
-  const rows = laborRows(formData).map((row) => ({ user_id: user.id, ...row }));
+async function insertLabour(supabase: Supabase, userId: string, formData: FormData): Promise<number | null> {
+  const rows = laborRows(formData).map((row) => ({ user_id: userId, ...row }));
   const { error } = await supabase.from("labor_entries").insert(rows);
   if (await failed(error, "save the labour entry")) return null;
   return rows.length;
 }
 
-function saleRow(formData: FormData) {
-  const quantity = Number(formData.get("quantity"));
-  const unitPrice = Number(formData.get("unitPrice"));
-  return {
-    date: String(formData.get("date")),
-    crop_cycle_id: String(formData.get("cropCycleId")),
-    category_id: String(formData.get("categoryId")),
-    tag_ids: getTagIds(formData),
-    buyer: String(formData.get("buyer") ?? "").trim() || null,
-    quantity,
-    unit: String(formData.get("unit")),
-    unit_price: unitPrice,
-    amount: saleEntryAmount(quantity, unitPrice),
-    note: String(formData.get("note") ?? "").trim() || null,
-  };
-}
-
-export async function addExpense(formData: FormData) {
+export async function addExpense(formData: FormData): Promise<SaveResult> {
   const { supabase, user } = await requireUser();
-  if (await targetsClosedCrop(supabase, formData, "cost")) return;
+  if (await targetsClosedCrop(supabase, formData, "cost")) return NOT_SAVED;
 
   // Picking the Labour tag on the expense form adds a worker, which makes it a labour entry.
   if (hasWorker(formData)) {
-    const count = await insertLabour(formData);
-    if (count === null) return;
+    const count = await insertLabour(supabase, user.id, formData);
+    if (count === null) return NOT_SAVED;
     await flash("success", labourSaved(count));
   } else {
     const { error } = await supabase.from("expense_entries").insert({ user_id: user.id, ...expenseRow(formData) });
-    if (await failed(error, "save the expense")) return;
+    if (await failed(error, "save the expense")) return NOT_SAVED;
     await flash("success", "Expense saved");
   }
-  done(formData);
+  return saved();
 }
 
-export async function addLabor(formData: FormData) {
-  const { supabase } = await requireUser();
-  if (await targetsClosedCrop(supabase, formData, "cost")) return;
-  const count = await insertLabour(formData);
-  if (count === null) return;
-  await flash("success", labourSaved(count));
-  done(formData);
-}
-
-export async function addSale(formData: FormData) {
+export async function addLabor(formData: FormData): Promise<SaveResult> {
   const { supabase, user } = await requireUser();
-  if (await targetsClosedCrop(supabase, formData, "sale")) return;
+  if (await targetsClosedCrop(supabase, formData, "cost")) return NOT_SAVED;
+  const count = await insertLabour(supabase, user.id, formData);
+  if (count === null) return NOT_SAVED;
+  await flash("success", labourSaved(count));
+  return saved();
+}
+
+export async function addSale(formData: FormData): Promise<SaveResult> {
+  const { supabase, user } = await requireUser();
+  if (await targetsClosedCrop(supabase, formData, "sale")) return NOT_SAVED;
   const { error } = await supabase.from("sale_entries").insert({ user_id: user.id, ...saleRow(formData) });
-  if (await failed(error, "save the sale")) return;
+  if (await failed(error, "save the sale")) return NOT_SAVED;
   await flash("success", "Sale saved");
-  done(formData);
+  return saved();
 }
 
 const ENTRY_KINDS = {
@@ -184,62 +119,62 @@ const ENTRY_KINDS = {
 type EntryKind = keyof typeof ENTRY_KINDS;
 
 // RLS limits update/delete to the signed-in user's own rows, so an id belonging to someone else matches nothing.
-async function updateEntry(kind: EntryKind, formData: FormData) {
+async function updateEntry(kind: EntryKind, formData: FormData): Promise<SaveResult> {
   const { supabase } = await requireUser();
   const { table, row, label } = ENTRY_KINDS[kind];
   const existing = { table, id: String(formData.get("id")) };
-  if (await targetsClosedCrop(supabase, formData, kind === "sale" ? "sale" : "cost", existing)) return;
+  if (await targetsClosedCrop(supabase, formData, kind === "sale" ? "sale" : "cost", existing)) return NOT_SAVED;
   const { error } = await supabase.from(table).update(row(formData)).eq("id", String(formData.get("id")));
-  if (await failed(error, `update the ${label.toLowerCase()}`)) return;
+  if (await failed(error, `update the ${label.toLowerCase()}`)) return NOT_SAVED;
   await flash("success", `${label} updated`);
-  done(formData);
+  return saved();
 }
 
-async function deleteEntry(kind: EntryKind, formData: FormData) {
+async function deleteEntry(kind: EntryKind, formData: FormData): Promise<SaveResult> {
   const { supabase } = await requireUser();
   const { table, label } = ENTRY_KINDS[kind];
   const { error } = await supabase.from(table).delete().eq("id", String(formData.get("id")));
-  if (await failed(error, `delete the ${label.toLowerCase()}`)) return;
+  if (await failed(error, `delete the ${label.toLowerCase()}`)) return NOT_SAVED;
   await flash("success", `${label} deleted`);
-  done(formData);
+  return saved();
 }
 
-export async function updateExpense(formData: FormData) {
+export async function updateExpense(formData: FormData): Promise<SaveResult> {
   if (!hasWorker(formData)) return updateEntry("expense", formData);
 
   // A worker was added to a Labour expense: move it to labor_entries (one per worker). Insert first, so a failed
   // delete can only leave a duplicate to remove by hand, never lose the entry.
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
   const existing = { table: "expense_entries", id: String(formData.get("id")) };
-  if (await targetsClosedCrop(supabase, formData, "cost", existing)) return;
-  if ((await insertLabour(formData)) === null) return;
+  if (await targetsClosedCrop(supabase, formData, "cost", existing)) return NOT_SAVED;
+  if ((await insertLabour(supabase, user.id, formData)) === null) return NOT_SAVED;
   const { error: deleteError } = await supabase.from("expense_entries").delete().eq("id", String(formData.get("id")));
   if (deleteError) {
     await flash("warning", "Saved as a labour entry, but the old expense couldn't be removed. Delete it by hand.");
-    done(formData);
+    return saved();
   }
   await flash("info", "Saved as a labour entry with its worker");
-  done(formData);
+  return saved();
 }
 
-export async function updateLabor(formData: FormData) {
-  await updateEntry("labor", formData);
+export async function updateLabor(formData: FormData): Promise<SaveResult> {
+  return updateEntry("labor", formData);
 }
 
-export async function updateSale(formData: FormData) {
-  await updateEntry("sale", formData);
+export async function updateSale(formData: FormData): Promise<SaveResult> {
+  return updateEntry("sale", formData);
 }
 
-export async function deleteExpense(formData: FormData) {
-  await deleteEntry("expense", formData);
+export async function deleteExpense(formData: FormData): Promise<SaveResult> {
+  return deleteEntry("expense", formData);
 }
 
-export async function deleteLabor(formData: FormData) {
-  await deleteEntry("labor", formData);
+export async function deleteLabor(formData: FormData): Promise<SaveResult> {
+  return deleteEntry("labor", formData);
 }
 
-export async function deleteSale(formData: FormData) {
-  await deleteEntry("sale", formData);
+export async function deleteSale(formData: FormData): Promise<SaveResult> {
+  return deleteEntry("sale", formData);
 }
 
 function cropCycleRow(formData: FormData) {

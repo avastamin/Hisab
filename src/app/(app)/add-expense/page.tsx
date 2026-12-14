@@ -1,5 +1,4 @@
 import { getCategories, getCostCenters, getCropCycles, getLaborEntries, getTags, getWorkers } from "@/lib/data/queries";
-import { addExpense } from "@/lib/actions/entries";
 import { costCenterOptions } from "@/lib/costCenterOptions";
 import { safeReturnTo } from "@/lib/returnTo";
 import { isoDateParam } from "@/lib/format";
@@ -26,7 +25,6 @@ export default async function AddExpensePage({ searchParams }: PageProps<"/add-e
       <PageHeader title="Add Expense" backHref={returnTo} />
       <Card>
         <ExpenseForm
-          action={addExpense}
           categories={categories.filter((c) => c.kind === "cost")}
           tags={tags}
           costOptions={costCenterOptions(costCenters, cropCycles)}

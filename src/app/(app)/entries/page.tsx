@@ -12,7 +12,7 @@ import { MonthPicker } from "@/components/MonthPicker";
 import { sum } from "@/domain/money";
 import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
-import { EntryList, buildEntryItems } from "@/components/entries/EntryList";
+import { EntryList } from "@/components/entries/EntryList";
 
 // Every expense, labour entry and sale for one month, so entries outside crop cycles (household, farm, vehicles…)
 // can be found and edited too.
@@ -30,7 +30,7 @@ export default async function EntriesPage({ searchParams }: PageProps<"/entries"
   const moneyOut = sum([...expenses, ...labour].map((e) => e.amount));
   const moneyIn = sum(sales.map((e) => e.amount));
 
-  const entries = buildEntryItems({
+  const entryData = {
     expenseEntries: expenses,
     laborEntries: labour,
     saleEntries: sales,
@@ -40,7 +40,7 @@ export default async function EntriesPage({ searchParams }: PageProps<"/entries"
     cropCycles,
     returnTo: `/entries?month=${month}`,
     showWhere: true,
-  });
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
@@ -60,7 +60,7 @@ export default async function EntriesPage({ searchParams }: PageProps<"/entries"
       </div>
 
       <Card>
-        <EntryList entries={entries} emptyText="Nothing recorded this month." />
+        <EntryList data={entryData} scope={{ month }} emptyText="Nothing recorded this month." />
       </Card>
     </div>
   );

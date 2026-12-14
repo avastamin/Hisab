@@ -7,10 +7,16 @@ import clsx from "clsx";
 import { TOAST_COOKIE, decodeToast, type ToastMessage, type ToastType } from "@/lib/toast";
 
 const TOAST_EVENT = "hisab:toast";
+const CHECK_EVENT = "hisab:check-flash";
 
 /** Shows a toast from client code (e.g. a cancelled confirmation). Server Actions use flash() instead. */
 export function showToast(type: ToastType, message: string) {
   window.dispatchEvent(new CustomEvent<ToastMessage>(TOAST_EVENT, { detail: { id: crypto.randomUUID(), type, message } }));
+}
+
+/** Shows the toast a Server Action just queued with flash(), for actions run outside a form submission. */
+export function showFlashToast() {
+  window.dispatchEvent(new Event(CHECK_EVENT));
 }
 
 const STYLES: Record<ToastType, { icon: typeof Info; className: string; duration: number }> = {
@@ -78,10 +84,12 @@ export function Toaster() {
     const onToast = (e: Event) => push((e as CustomEvent<ToastMessage>).detail);
     document.addEventListener("submit", onSubmit, true);
     window.addEventListener(TOAST_EVENT, onToast);
+    window.addEventListener(CHECK_EVENT, checkCookie);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("submit", onSubmit, true);
       window.removeEventListener(TOAST_EVENT, onToast);
+      window.removeEventListener(CHECK_EVENT, checkCookie);
     };
   }, [checkCookie, push]);
 

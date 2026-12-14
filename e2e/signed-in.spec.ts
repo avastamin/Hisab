@@ -382,6 +382,55 @@ test.describe("signed in", () => {
     await expect(bars).toHaveCount(12);
   });
 
+  test("entries: saving goes back at once, shows the entry as saving, and a failed save can be tried again", async ({ page }) => {
+    const note = `E2E instant ${runId}`;
+    const month = new Date().toISOString().slice(0, 7);
+    const list = `/entries?month=${month}`;
+    const row = page.locator("li").filter({ hasText: note });
+    await logIn(page);
+
+    await test.step("a save that can't reach the server goes back at once and offers to try again", async () => {
+      await page.goto(`/add-expense?date=${month}-14&group=household&returnTo=${encodeURIComponent(list)}`);
+      await selectByLabel(page, "What is this for?", "General household (Household)");
+      await selectByLabel(page, "Tag", "Fish");
+      await page.getByLabel("Amount").fill("275");
+      await page.getByLabel("Note (optional)").fill(note);
+      // Server Actions post to the page they were started from.
+      await page.route("**/add-expense**", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+      await page.getByRole("button", { name: "Save Expense" }).click();
+      await expect(page).toHaveURL(list);
+      await expect(page.locator("[data-failed-save]")).toContainText("Couldn't save expense");
+      await expect(row).toHaveCount(0);
+    });
+
+    await test.step("trying again shows it as saving straight away, then saved", async () => {
+      // Slow the retry down so the saving state can be seen.
+      await page.route("**/entries**", async (route) => {
+        if (route.request().method() === "POST") await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      });
+      await page.locator("[data-failed-save]").getByRole("button", { name: "Try again" }).click();
+      await expect(row.locator("[data-pending]")).toBeVisible();
+      await expect(page.locator("[data-pending-save]")).toContainText("Saving expense");
+      await expectToast(page, "success", "Expense saved");
+      await expect(row.getByRole("link")).toBeVisible();
+      await expect(row.locator("[data-pending]")).toHaveCount(0);
+      await page.unrouteAll();
+    });
+
+    await test.step("deleting from its edit page goes back at once without it", async () => {
+      await row.getByRole("link").click();
+      await expect(page.getByLabel("Amount")).toHaveValue("275");
+      page.once("dialog", (d) => d.accept());
+      await page.getByRole("button", { name: "Delete expense" }).click();
+      await expect(page).toHaveURL(list);
+      await expect(row).toHaveCount(0);
+      await expectToast(page, "success", "Expense deleted");
+      await page.reload();
+      await expect(row).toHaveCount(0);
+    });
+  });
+
   test("action buttons show a spinner while the server works", async ({ page }) => {
     const tag = `E2E Busy ${runId}`;
     await logIn(page);

@@ -24,7 +24,7 @@ export default async function CropsPage() {
         {crops.map((crop) => {
           const cycleCount = cropCycles.filter((c) => c.cropId === crop.id).length;
           return (
-            <Card key={crop.id} className="flex flex-col gap-2 py-3">
+            <Card key={crop.id} className="flex flex-col gap-2 py-3 has-data-deleting:hidden">
               <div className="flex items-center gap-2">
                 <form action={renameCrop} className="flex flex-1 gap-2">
                   <input type="hidden" name="id" value={crop.id} />

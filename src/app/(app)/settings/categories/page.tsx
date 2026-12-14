@@ -8,6 +8,7 @@ import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
 import { Field, TextInput, Select, SubmitButton } from "@/components/form/Field";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
+import { AddForm } from "@/components/form/AddForm";
 
 // Spending is organised as category (Agro / Household / Other) → tag. Tags are rows of the `categories` table with a
 // category_group; revenue categories (for sales) have none. See domain/categoryGroups.ts.
@@ -40,7 +41,7 @@ export default async function CategoriesPage() {
       </p>
 
       <Card>
-        <form action={addCategory} className="flex flex-col gap-3">
+        <AddForm action={addCategory} className="flex flex-col gap-3">
           <Field label="New tag">
             <TextInput type="text" name="name" placeholder="e.g. Tractor hire" required />
           </Field>
@@ -55,7 +56,7 @@ export default async function CategoriesPage() {
           </Field>
           <input type="hidden" name="kind" value="cost" />
           <SubmitButton>Add Tag</SubmitButton>
-        </form>
+        </AddForm>
       </Card>
 
       {sections.map((section) => (
@@ -79,7 +80,7 @@ export default async function CategoriesPage() {
 /** A tag that opens (no JavaScript needed) to rename it, move it to another category, or delete it if unused. */
 function TagRow({ category, count }: { category: Category; count: number }) {
   return (
-    <li>
+    <li className="has-data-deleting:hidden">
       <details className="group">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2.5">
           <span className="text-sm font-medium text-text-primary">{category.name}</span>

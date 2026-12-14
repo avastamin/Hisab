@@ -4,6 +4,7 @@ import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
 import { Field, TextInput, Select, SubmitButton } from "@/components/form/Field";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
+import { AddForm } from "@/components/form/AddForm";
 
 const TYPE_LABEL: Record<string, string> = { vehicle: "Vehicle", person: "Person", general: "Household", farm: "Farm" };
 
@@ -22,7 +23,7 @@ export default async function CostCentersPage() {
       <PageHeader title="Vehicles & Cost Centers" backHref="/settings" />
 
       <Card>
-        <form action={addCostCenter} className="flex flex-col gap-3">
+        <AddForm action={addCostCenter} className="flex flex-col gap-3">
           <Field label="Name" hint={'e.g. "Honda 125", "Ayesha\'s schooling"'}>
             <TextInput type="text" name="name" required />
           </Field>
@@ -35,12 +36,12 @@ export default async function CostCentersPage() {
             </Select>
           </Field>
           <SubmitButton>Add</SubmitButton>
-        </form>
+        </AddForm>
       </Card>
 
       <div className="flex flex-col gap-2">
         {nonCropCenters.map((c) => (
-          <Card key={c.id} className="flex items-center justify-between py-3">
+          <Card key={c.id} className="flex items-center justify-between py-3 has-data-deleting:hidden">
             <div>
               <p className="font-medium text-text-primary">{c.name}</p>
               <p className="text-xs text-text-secondary">

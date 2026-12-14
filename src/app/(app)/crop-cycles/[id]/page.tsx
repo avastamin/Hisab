@@ -16,7 +16,7 @@ import { formatMoney } from "@/lib/format";
 import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
 import { CropCycleStatusSelect } from "@/components/CropCycleStatusSelect";
-import { EntryList, buildEntryItems } from "@/components/entries/EntryList";
+import { EntryList } from "@/components/entries/EntryList";
 
 export default async function CropCycleDetailPage({ params }: PageProps<"/crop-cycles/[id]">) {
   const { id } = await params;
@@ -45,16 +45,17 @@ export default async function CropCycleDetailPage({ params }: PageProps<"/crop-c
     : null;
 
   const returnTo = encodeURIComponent(`/crop-cycles/${cycle.id}`);
-  const entries = buildEntryItems({
-    expenseEntries: expenseEntries.filter((e) => e.costCenterId === costCenter?.id),
-    laborEntries: laborEntries.filter((e) => e.costCenterId === costCenter?.id),
-    saleEntries: saleEntries.filter((e) => e.cropCycleId === cycle.id),
+  const entryData = {
+    expenseEntries,
+    laborEntries,
+    saleEntries,
     categories,
     workers,
     costCenters,
     cropCycles,
     returnTo: `/crop-cycles/${cycle.id}`,
-  });
+  };
+  const entryScope = { costCenterIds: costCenterIds, cropCycleIds: [cycle.id] };
 
   return (
     <div className="flex flex-col gap-4">
@@ -115,7 +116,7 @@ export default async function CropCycleDetailPage({ params }: PageProps<"/crop-c
         <div className="flex flex-col gap-4">
           <Card>
             <h2 className="mb-1 text-base font-semibold text-text-primary">Entries</h2>
-            <EntryList entries={entries} emptyText="No expenses or sales yet." />
+            <EntryList data={entryData} scope={entryScope} emptyText="No expenses or sales yet." />
           </Card>
 
           {cycle.status === "closed" ? (

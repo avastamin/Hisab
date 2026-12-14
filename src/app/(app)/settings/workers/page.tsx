@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { CalendarDays } from "lucide-react";
 import { getLaborEntries, getWorkers } from "@/lib/data/queries";
-import { addWorker, deleteWorker, updateWorkerColor } from "@/lib/actions/settings";
+import { addWorker, deleteWorker } from "@/lib/actions/settings";
 import { formatMoney } from "@/lib/format";
-import { PendingButton } from "@/components/form/PendingButton";
-import { WORKER_COLORS, workerColor } from "@/lib/workerColors";
+import { workerColor } from "@/lib/workerColors";
+import { WorkerColorPicker } from "@/components/WorkerColorPicker";
 import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
 import { Field, TextInput, SubmitButton } from "@/components/form/Field";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
+import { AddForm } from "@/components/form/AddForm";
 
 export default async function WorkersPage() {
   const [workers, laborEntries] = await Promise.all([
@@ -30,7 +31,7 @@ export default async function WorkersPage() {
       </Link>
 
       <Card>
-        <form action={addWorker} className="flex flex-col gap-3">
+        <AddForm action={addWorker} className="flex flex-col gap-3">
           <Field label="Name">
             <TextInput type="text" name="name" required />
           </Field>
@@ -41,12 +42,12 @@ export default async function WorkersPage() {
             <TextInput type="tel" name="phone" />
           </Field>
           <SubmitButton>Add Worker</SubmitButton>
-        </form>
+        </AddForm>
       </Card>
 
       <div className="flex flex-col gap-2">
         {workers.map((w) => (
-          <Card key={w.id} className="flex flex-col gap-3 py-3">
+          <Card key={w.id} className="flex flex-col gap-3 py-3 has-data-deleting:hidden">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <span
@@ -76,27 +77,7 @@ export default async function WorkersPage() {
                 </span>
               )}
             </div>
-            {/* Each swatch submits its colour, so this works without any client-side code. */}
-            <form
-              action={updateWorkerColor}
-              className="flex flex-wrap gap-1.5"
-              aria-label={`Calendar colour for ${w.name}`}
-            >
-              <input type="hidden" name="id" value={w.id} />
-              {WORKER_COLORS.map((c) => (
-                <PendingButton
-                  key={c.value}
-                  name="color"
-                  value={c.value}
-                  title={c.name}
-                  aria-label={c.name}
-                  aria-pressed={workerColor(w) === c.value}
-                  spinnerSize={14}
-                  className="h-6 w-6 rounded-full border-2 border-surface text-white ring-offset-1 ring-offset-surface hover:scale-110 aria-pressed:ring-2 aria-pressed:ring-text-primary"
-                  style={{ background: c.value }}
-                />
-              ))}
-            </form>
+            <WorkerColorPicker workerId={w.id} workerName={w.name} color={workerColor(w)} />
           </Card>
         ))}
       </div>

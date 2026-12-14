@@ -1,13 +1,12 @@
 import { notFound } from "next/navigation";
 import { getCategories, getCostCenters, getCropCycles, getLaborEntries, getTags, getWorkers } from "@/lib/data/queries";
-import { updateLabor, deleteLabor } from "@/lib/actions/entries";
 import { costCenterOptions } from "@/lib/costCenterOptions";
 import { safeReturnTo } from "@/lib/returnTo";
 import { otherWorkDays } from "@/lib/workDates";
 import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
 import { LaborForm } from "@/components/entries/EntryForms";
-import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
+import { EntryDeleteButton } from "@/components/entries/EntryDeleteButton";
 
 export default async function EditLaborPage({ params, searchParams }: PageProps<"/labor/[id]/edit">) {
   const { id } = await params;
@@ -29,7 +28,6 @@ export default async function EditLaborPage({ params, searchParams }: PageProps<
       <PageHeader title="Edit Labour" backHref={returnTo} />
       <Card>
         <LaborForm
-          action={updateLabor}
           categories={categories.filter((c) => c.kind === "cost")}
           tags={tags}
           costOptions={costCenterOptions(costCenters, cropCycles, entry.costCenterId)}
@@ -40,7 +38,7 @@ export default async function EditLaborPage({ params, searchParams }: PageProps<
           submitLabel="Save Changes"
         />
       </Card>
-      <ConfirmDeleteButton action={deleteLabor} id={entry.id} returnTo={returnTo} label="labour entry" />
+      <EntryDeleteButton kind="labor" id={entry.id} returnTo={returnTo} label="labour entry" />
     </div>
   );
 }
