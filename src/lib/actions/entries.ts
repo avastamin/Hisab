@@ -60,9 +60,13 @@ export type SaveResult = { ok: boolean };
 
 const NOT_SAVED: SaveResult = { ok: false };
 
-/** Revalidates everything, since totals show up on several pages. */
+/**
+ * No revalidatePath here, on purpose. These actions are only run by PendingSaves, which refreshes the page itself
+ * once the save is done (router.refresh() also clears the router's caches, as revalidatePath would). Revalidating
+ * from the action makes Next cancel the page the form just went back to while it's still loading, and load it again
+ * only after the save, which hid the "Saving…" entry and made saving feel twice as slow.
+ */
 function saved(): SaveResult {
-  revalidatePath("/", "layout");
   return { ok: true };
 }
 
